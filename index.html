@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mi Planificador Personal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    colors: {
+                        slatebrand: {
+                            50: '#f4f7fa', 100: '#e6edf4', 200: '#cedbe8',
+                            500: '#4f7396', 600: '#3d5c7a', 700: '#314a63',
+                            800: '#273b4f', 900: '#1d2c3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f4f7fa; color: #1d2c3b; -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0.75rem); }
+        .notebook-shell {
+            position: relative; background-color: #fdfbf7; border: 1px solid #e6dfd1;
+            box-shadow: 0 10px 25px -10px rgba(45, 38, 28, 0.12), 0 2px 6px rgba(45, 38, 28, 0.05);
+        }
+        .notebook-page {
+            background-color: #fdfbf7;
+            background-image:
+                linear-gradient(to right, transparent 34px, rgba(217, 119, 102, 0.28) 34px, rgba(217, 119, 102, 0.28) 35px, transparent 35px),
+                repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(148, 163, 184, 0.18) 27px, rgba(148, 163, 184, 0.18) 28px);
+            background-position: 0 8px;
+        }
+        .notebook-page-weekend {
+            background-color: #fff6f2;
+            background-image:
+                linear-gradient(to right, transparent 34px, rgba(217, 119, 102, 0.35) 34px, rgba(217, 119, 102, 0.35) 35px, transparent 35px),
+                repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(217, 119, 102, 0.16) 27px, rgba(217, 119, 102, 0.16) 28px);
+            background-position: 0 8px;
+        }
+        .notebook-rings {
+            position: relative; width: 18px; flex-shrink: 0;
+            background: linear-gradient(to right, #ede7db, #f7f3eb); border-right: 1px solid #e2d9c8;
+            display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 12px 0;
+        }
+        .notebook-ring {
+            width: 10px; height: 10px; border-radius: 9999px;
+            background: radial-gradient(circle at 35% 35%, #57534e 0%, #292524 70%);
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 2px #d6c8ad;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <div class="w-full max-w-3xl mx-auto flex-1 flex flex-col bg-slatebrand-50 min-h-screen shadow-sm sm:border-x sm:border-slatebrand-200/70">
+        <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slatebrand-200/70 px-4 py-3 sm:px-6">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h1 id="header-title" class="text-lg sm:text-xl font-bold text-slatebrand-900 tracking-tight">Semana</h1>
+                    <p id="header-subtitle" class="text-xs sm:text-sm text-slatebrand-500 font-medium"></p>
+                </div>
+                <button onclick="openNoteModal()" class="inline-flex items-center gap-1.5 bg-slatebrand-700 hover:bg-slatebrand-800 active:scale-95 text-white text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Nueva nota</span>
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 px-3 sm:px-6 pt-4 pb-28">
+            <section id="view-week" class="space-y-4">
+                <div class="flex items-center justify-between bg-[#fdfbf7] p-2.5 rounded-2xl border border-[#e6dfd1] shadow-sm">
+                    <button onclick="changeWeek(-1)" class="p-2 rounded-xl hover:bg-[#efe9dc] text-slatebrand-800 transition" aria-label="Semana anterior">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <span id="week-range-label" class="text-sm font-bold text-slatebrand-900 tracking-tight"></span>
+                        <button onclick="goToToday()" class="text-xs font-semibold bg-[#efe9dc] hover:bg-[#e5dcc9] text-slatebrand-800 px-2.5 py-1 rounded-lg transition">Hoy</button>
+                    </div>
+                    <button onclick="changeWeek(1)" class="p-2 rounded-xl hover:bg-[#efe9dc] text-slatebrand-800 transition" aria-label="Semana siguiente">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="notebook-shell rounded-3xl overflow-hidden flex">
+                    <div class="notebook-rings hidden sm:flex" aria-hidden="true">
+                        <span class="notebook-ring"></span><span class="notebook-ring"></span><span class="notebook-ring"></span>
+                        <span class="notebook-ring"></span><span class="notebook-ring"></span><span class="notebook-ring"></span>
+                        <span class="notebook-ring"></span><span class="notebook-ring"></span><span class="notebook-ring"></span>
+                        <span class="notebook-ring"></span>
+                    </div>
+                    <div id="week-days-container" class="flex-1 divide-y divide-[#e6dfd1]"></div>
+                </div>
+            </section>
+
+            <section id="view-categories" class="hidden space-y-4">
+                <div class="bg-white p-4 rounded-2xl border border-slatebrand-200/70 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-slatebrand-900">Etiquetas</h2>
+                        <span id="categories-count" class="text-xs text-slatebrand-500"></span>
+                    </div>
+                    <div id="categories-filter-chips" class="flex flex-wrap gap-2"></div>
+                    <form onsubmit="handleAddCategory(event)" class="flex flex-wrap items-center gap-2 pt-2 border-t border-slatebrand-100">
+                        <input type="text" id="new-category-name" required maxlength="24" placeholder="Nueva etiqueta (ej. Escuela)..." class="flex-1 min-w-[160px] text-sm bg-slatebrand-50 border border-slatebrand-200 rounded-xl px-3 py-2">
+                        <input type="color" id="new-category-color" value="#ec4899" class="w-10 h-9 rounded-lg border border-slatebrand-200 cursor-pointer bg-white">
+                        <button type="submit" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-slatebrand-700 hover:bg-slatebrand-800 text-white transition">Agregar</button>
+                    </form>
+                </div>
+                <div id="categories-notes-container" class="space-y-2.5"></div>
+            </section>
+
+            <section id="view-month" class="hidden space-y-4">
+                <div class="bg-white p-3 rounded-2xl border border-slatebrand-200/70 shadow-sm flex flex-col gap-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <button onclick="changeMonth(-1)" class="p-2 rounded-xl hover:bg-slatebrand-100 text-slatebrand-700 transition" aria-label="Mes anterior">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                        <div class="flex items-center gap-2">
+                            <select id="month-select" onchange="handleMonthYearChange()" class="text-sm font-bold text-slatebrand-900 bg-slatebrand-50 border border-slatebrand-200 rounded-xl px-3 py-1.5"></select>
+                            <select id="year-select" onchange="handleMonthYearChange()" class="text-sm font-bold text-slatebrand-900 bg-slatebrand-50 border border-slatebrand-200 rounded-xl px-3 py-1.5"></select>
+                        </div>
+                        <button onclick="changeMonth(1)" class="p-2 rounded-xl hover:bg-slatebrand-100 text-slatebrand-700 transition" aria-label="Mes siguiente">
+                            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slatebrand-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="month-search-input" oninput="renderMonthView()" placeholder="Buscar notas, reuniones o recordatorios del mes..." class="w-full pl-9 pr-3 py-2 text-sm bg-slatebrand-50 border border-slatebrand-200 rounded-xl">
+                    </div>
+                    <div id="month-filter-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+                </div>
+                <div id="month-stats-container" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                <div id="month-notes-container" class="space-y-4"></div>
+            </section>
+        </main>
+
+        <nav class="fixed bottom-0 left-0 right-0 z-30 flex justify-center pointer-events-none">
+            <div class="w-full max-w-3xl bg-white/95 backdrop-blur-md border-t border-slatebrand-200/80 shadow-lg pointer-events-auto safe-bottom">
+                <div class="grid grid-cols-3 h-16">
+                    <button onclick="switchTab('week')" id="nav-week" class="flex flex-col items-center justify-center gap-1 text-slatebrand-700 font-semibold transition">
+                        <i data-lucide="calendar-days" class="w-5 h-5"></i><span class="text-[11px]">Semana</span>
+                    </button>
+                    <button onclick="switchTab('categories')" id="nav-categories" class="flex flex-col items-center justify-center gap-1 text-slatebrand-500 font-medium transition">
+                        <i data-lucide="tags" class="w-5 h-5"></i><span class="text-[11px]">Categorías</span>
+                    </button>
+                    <button onclick="switchTab('month')" id="nav-month" class="flex flex-col items-center justify-center gap-1 text-slatebrand-500 font-medium transition">
+                        <i data-lucide="layout-list" class="w-5 h-5"></i><span class="text-[11px]">Resumen del Mes</span>
+                    </button>
+                </div>
+            </div>
+        </nav>
+    </div>
+
+    <div id="note-modal" class="fixed inset-0 z-50 hidden bg-slatebrand-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-xl border border-slatebrand-200/70 overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slatebrand-100">
+                <h2 id="modal-title" class="text-base font-bold text-slatebrand-900">Nueva nota</h2>
+                <button onclick="closeNoteModal()" class="p-1.5 rounded-xl hover:bg-slatebrand-100 text-slatebrand-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="note-form" onsubmit="handleSaveNote(event)" class="p-5 space-y-4">
+                <input type="hidden" id="note-id">
+                <div>
+                    <label for="note-title" class="block text-xs font-semibold text-slatebrand-600 mb-1">Título o recordatorio</label>
+                    <input type="text" id="note-title" required maxlength="120" placeholder="Ej: Reunión de equipo, Comprar víveres..." class="w-full text-sm bg-slatebrand-50 border border-slatebrand-200 rounded-xl px-3.5 py-2.5">
+                </div>
+                <div>
+                    <label for="note-content" class="block text-xs font-semibold text-slatebrand-600 mb-1">Detalles adicionales (opcional)</label>
+                    <textarea id="note-content" rows="2" placeholder="Anota cualquier detalle extra..." class="w-full text-sm bg-slatebrand-50 border border-slatebrand-200 rounded-xl px-3.5 py-2.5 resize-none"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="note-date" class="block text-xs font-semibold text-slatebrand-600 mb-1">Fecha</label>
+                        <input type="date" id="note-date" required class="w-full text-sm bg-slatebrand-50 border border-slatebrand-200 rounded-xl px-3 py-2.5">
+                    </div>
+                    <div>
+                        <label for="note-time" class="block text-xs font-semibold text-slatebrand-600 mb-1">Hora (opcional)</label>
+                        <input type="time" id="note-time" class="w-full text-sm bg-slatebrand-50 border border-slatebrand-200 rounded-xl px-3 py-2.5">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slatebrand-600 mb-1.5">Categoría / Etiqueta</label>
+                    <div id="modal-category-selector" class="flex flex-wrap gap-2"></div>
+                    <input type="hidden" id="note-category" required>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeNoteModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slatebrand-600 hover:bg-slatebrand-100">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slatebrand-700 hover:bg-slatebrand-800 text-white shadow-sm">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slatebrand-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-2xl shadow-xl border border-slatebrand-200/70 p-5 text-center space-y-4">
+            <div class="w-11 h-11 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto"><i data-lucide="trash-2" class="w-5 h-5"></i></div>
+            <div>
+                <h3 class="text-base font-bold text-slatebrand-900">¿Eliminar esta nota?</h3>
+                <p class="text-xs text-slatebrand-500 mt-1">Esta acción no se puede deshacer.</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl text-sm font-medium bg-slatebrand-100 text-slatebrand-700">Cancelar</button>
+                <button id="confirm-delete-btn" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-red-500 text-white">Eliminar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_NOTES_KEY = 'planificador_personal_notas_v1';
+        const STORAGE_CATS_KEY = 'planificador_personal_categorias_v1';
+        const DEFAULT_CATEGORIES = [
+            { id: 'trabajo', name: 'Trabajo', color: '#3b82f6' },
+            { id: 'personal', name: 'Personal', color: '#10b981' },
+            { id: 'reuniones', name: 'Reuniones', color: '#8b5cf6' },
+            { id: 'recordatorios', name: 'Recordatorios', color: '#f59e0b' },
+            { id: 'otro', name: 'Otro', color: '#64748b' }
+        ];
+        const MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+        const DAY_NAMES_FULL = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+        let notes = [], categories = [], activeTab = 'week';
+        let currentWeekStart = getMonday(new Date());
+        let selectedCategoryFilter = 'all', selectedMonthFilter = 'all';
+        let viewMonth = new Date().getMonth(), viewYear = new Date().getFullYear();
+        let noteToDeleteId = null;
+
+        function toDateStr(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+        function parseDateStr(s) { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+        function getMonday(date) {
+            const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            const diff = d.getDay() === 0 ? -6 : 1 - d.getDay();
+            d.setDate(d.getDate() + diff); return d;
+        }
+        function addDays(date, n) { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); d.setDate(d.getDate()+n); return d; }
+        function formatDisplayDate(s) { const d = parseDateStr(s); return `${DAY_NAMES_FULL[d.getDay()]} ${d.getDate()} de ${MONTH_NAMES[d.getMonth()]}`; }
+        function escapeHTML(str) { const div = document.createElement('div'); div.textContent = str || ''; return div.innerHTML; }
+        function getCategory(id) { return categories.find(c => c.id === id) || categories[categories.length-1] || { id: 'otro', name: 'Otro', color: '#64748b' }; }
+
+        function loadData() {
+            try {
+                categories = JSON.parse(localStorage.getItem(STORAGE_CATS_KEY)) || [...DEFAULT_CATEGORIES];
+                notes = JSON.parse(localStorage.getItem(STORAGE_NOTES_KEY)) || [];
+            } catch { categories = [...DEFAULT_CATEGORIES]; notes = []; }
+        }
+        function saveData() {
+            localStorage.setItem(STORAGE_CATS_KEY, JSON.stringify(categories));
+            localStorage.setItem(STORAGE_NOTES_KEY, JSON.stringify(notes));
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            ['week','categories','month'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+                const nav = document.getElementById(`nav-${t}`);
+                nav.classList.toggle('text-slatebrand-700', t === tab);
+                nav.classList.toggle('font-semibold', t === tab);
+                nav.classList.toggle('text-slatebrand-500', t !== tab);
+            });
+            const titles = { week: 'Semana', categories: 'Categorías', month: 'Resumen del Mes' };
+            document.getElementById('header-title').textContent = titles[tab];
+            renderActiveTab();
+        }
+
+        function renderActiveTab() {
+            if (activeTab === 'week') renderWeekView();
+            if (activeTab === 'categories') renderCategoriesView();
+            if (activeTab === 'month') renderMonthView();
+            lucide.createIcons();
+        }
+
+        function changeWeek(delta) { currentWeekStart = addDays(currentWeekStart, delta * 7); renderWeekView(); lucide.createIcons(); }
+        function goToToday() { currentWeekStart = getMonday(new Date()); renderWeekView(); lucide.createIcons(); }
+
+        function renderWeekView() {
+            const todayStr = toDateStr(new Date());
+            const end = addDays(currentWeekStart, 6);
+            document.getElementById('week-range-label').textContent = `${currentWeekStart.getDate()} ${MONTH_NAMES[currentWeekStart.getMonth()].slice(0,3)} – ${end.getDate()} ${MONTH_NAMES[end.getMonth()].slice(0,3)} ${end.getFullYear()}`;
+            document.getElementById('header-subtitle').textContent = `Semana de lunes a domingo`;
+
+            const container = document.getElementById('week-days-container');
+            container.innerHTML = Array.from({ length: 7 }, (_, i) => {
+                const d = addDays(currentWeekStart, i);
+                const dateStr = toDateStr(d);
+                const isWeekend = i >= 5;
+                const isToday = dateStr === todayStr;
+                const dayNotes = notes.filter(n => n.date === dateStr).sort((a,b) => (a.time||'99:99').localeCompare(b.time||'99:99'));
+                return `
+                    <div class="${isWeekend ? 'notebook-page-weekend' : 'notebook-page'} p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-bold ${isWeekend ? 'text-[#c25946]' : 'text-slatebrand-900'}">${DAY_NAMES_FULL[d.getDay()]}</span>
+                                <span class="text-xs font-medium text-slatebrand-500">${d.getDate()}/${d.getMonth()+1}</span>
+                                ${isToday ? '<span class="text-[10px] font-bold bg-slatebrand-700 text-white px-2 py-0.5 rounded-full">HOY</span>' : ''}
+                            </div>
+                            <button onclick="openNoteModal('${dateStr}')" class="text-xs font-semibold text-slatebrand-700 hover:underline">+ Añadir</button>
+                        </div>
+                        <div class="space-y-1.5 pl-6">
+                            ${dayNotes.length ? dayNotes.map(n => renderNoteCard(n)).join('') : '<p class="text-xs text-slatebrand-400 italic">Sin notas</p>'}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function renderNoteCard(n) {
+            const cat = getCategory(n.category);
+            return `
+                <div class="bg-white/90 border border-slatebrand-200/70 rounded-xl px-3 py-2 flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="w-2 h-2 rounded-full" style="background:${cat.color}"></span>
+                            <span class="text-xs font-semibold text-slatebrand-900">${escapeHTML(n.title)}</span>
+                            ${n.time ? `<span class="text-[11px] text-slatebrand-500">${escapeHTML(n.time)}</span>` : ''}
+                        </div>
+                        ${n.content ? `<p class="text-xs text-slatebrand-600 mt-0.5">${escapeHTML(n.content)}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openNoteModal(null,'${n.id}')" class="p-1 text-slatebrand-500 hover:text-slatebrand-800"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="askDeleteNote('${n.id}')" class="p-1 text-slatebrand-400 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>`;
+        }
+
+        function renderCategoriesView() {
+            document.getElementById('categories-count').textContent = `${categories.length} etiquetas`;
+            document.getElementById('categories-filter-chips').innerHTML = [
+                `<button onclick="selectedCategoryFilter='all';renderCategoriesView();lucide.createIcons();" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${selectedCategoryFilter==='all'?'bg-slatebrand-700 text-white':'bg-slatebrand-100 text-slatebrand-700'}">Todas</button>`,
+                ...categories.map(c => `<button onclick="selectedCategoryFilter='${c.id}';renderCategoriesView();lucide.createIcons();" class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${selectedCategoryFilter===c.id?'bg-slatebrand-700 text-white':'bg-slatebrand-100 text-slatebrand-700'}"><span class="w-2 h-2 rounded-full" style="background:${c.color}"></span>${escapeHTML(c.name)}</button>`)
+            ].join('');
+            const filtered = notes.filter(n => selectedCategoryFilter === 'all' || n.category === selectedCategoryFilter).sort((a,b) => b.date.localeCompare(a.date));
+            document.getElementById('categories-notes-container').innerHTML = filtered.length
+                ? filtered.map(n => `<div class="text-[11px] text-slatebrand-500 mb-0.5">${formatDisplayDate(n.date)}</div>${renderNoteCard(n)}`).join('')
+                : '<p class="text-sm text-slatebrand-500 text-center py-8">No hay notas con esta etiqueta.</p>';
+        }
+
+        function handleAddCategory(e) {
+            e.preventDefault();
+            const name = document.getElementById('new-category-name').value.trim();
+            const color = document.getElementById('new-category-color').value;
+            if (!name) return;
+            categories.push({ id: name.toLowerCase().replace(/\s+/g,'-')+'-'+Date.now().toString().slice(-4), name, color });
+            saveData(); e.target.reset(); renderCategoriesView(); lucide.createIcons();
+        }
+
+        function initMonthSelectors() {
+            const mSel = document.getElementById('month-select'), ySel = document.getElementById('year-select');
+            mSel.innerHTML = MONTH_NAMES.map((m,i) => `<option value="${i}">${m}</option>`).join('');
+            const cy = new Date().getFullYear();
+            ySel.innerHTML = Array.from({length:7}, (_,i) => cy-2+i).map(y => `<option value="${y}">${y}</option>`).join('');
+            mSel.value = viewMonth; ySel.value = viewYear;
+        }
+        function changeMonth(delta) {
+            const d = new Date(viewYear, viewMonth + delta, 1);
+            viewMonth = d.getMonth(); viewYear = d.getFullYear();
+            document.getElementById('month-select').value = viewMonth; document.getElementById('year-select').value = viewYear;
+            renderMonthView(); lucide.createIcons();
+        }
+        function handleMonthYearChange() {
+            viewMonth = Number(document.getElementById('month-select').value);
+            viewYear = Number(document.getElementById('year-select').value);
+            renderMonthView(); lucide.createIcons();
+        }
+
+        function renderMonthView() {
+            const prefix = `${viewYear}-${String(viewMonth+1).padStart(2,'0')}-`;
+            const monthNotes = notes.filter(n => n.date.startsWith(prefix));
+            const q = (document.getElementById('month-search-input').value || '').toLowerCase().trim();
+
+            document.getElementById('month-filter-chips').innerHTML = [
+                `<button onclick="selectedMonthFilter='all';renderMonthView();lucide.createIcons();" class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${selectedMonthFilter==='all'?'bg-slatebrand-700 text-white':'bg-slatebrand-100 text-slatebrand-700'}">Todo (${monthNotes.length})</button>`,
+                ...categories.map(c => {
+                    const cnt = monthNotes.filter(n => n.category === c.id).length;
+                    return `<button onclick="selectedMonthFilter='${c.id}';renderMonthView();lucide.createIcons();" class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${selectedMonthFilter===c.id?'bg-slatebrand-700 text-white':'bg-slatebrand-100 text-slatebrand-700'}">${escapeHTML(c.name)} (${cnt})</button>`;
+                })
+            ].join('');
+
+            document.getElementById('month-stats-container').innerHTML = categories.slice(0,4).map(c => {
+                const cnt = monthNotes.filter(n => n.category === c.id).length;
+                return `<div class="bg-white p-3 rounded-2xl border border-slatebrand-200/70"><div class="text-[11px] text-slatebrand-500">${escapeHTML(c.name)}</div><div class="text-lg font-bold text-slatebrand-900">${cnt}</div></div>`;
+            }).join('');
+
+            const filtered = monthNotes.filter(n => (selectedMonthFilter==='all' || n.category===selectedMonthFilter) && (!q || n.title.toLowerCase().includes(q) || (n.content||'').toLowerCase().includes(q)));
+            const grouped = {};
+            filtered.sort((a,b) => a.date.localeCompare(b.date) || (a.time||'').localeCompare(b.time||'')).forEach(n => { (grouped[n.date] = grouped[n.date] || []).push(n); });
+
+            const container = document.getElementById('month-notes-container');
+            container.innerHTML = Object.keys(grouped).length ? Object.entries(grouped).map(([date, list]) => `
+                <div class="bg-white p-3.5 rounded-2xl border border-slatebrand-200/70 space-y-2">
+                    <div class="text-xs font-bold text-slatebrand-700">${formatDisplayDate(date)}</div>
+                    ${list.map(renderNoteCard).join('')}
+                </div>`).join('') : '<p class="text-sm text-slatebrand-500 text-center py-8">No hay notas para este mes con los filtros actuales.</p>';
+        }
+
+        function openNoteModal(defaultDate = null, editId = null) {
+            const modal = document.getElementById('note-modal');
+            const editNote = editId ? notes.find(n => n.id === editId) : null;
+            document.getElementById('modal-title').textContent = editNote ? 'Editar nota' : 'Nueva nota';
+            document.getElementById('note-id').value = editNote ? editNote.id : '';
+            document.getElementById('note-title').value = editNote ? editNote.title : '';
+            document.getElementById('note-content').value = editNote ? (editNote.content||'') : '';
+            document.getElementById('note-date').value = editNote ? editNote.date : (defaultDate || toDateStr(new Date()));
+            document.getElementById('note-time').value = editNote ? (editNote.time||'') : '';
+            const selCat = editNote ? editNote.category : (categories[0]?.id || 'otro');
+            document.getElementById('note-category').value = selCat;
+            document.getElementById('modal-category-selector').innerHTML = categories.map(c => `
+                <button type="button" onclick="selectModalCat('${c.id}')" data-cat="${c.id}" class="cat-opt px-3 py-1.5 rounded-xl text-xs font-semibold border ${c.id===selCat?'border-slatebrand-700 bg-slatebrand-700 text-white':'border-slatebrand-200 bg-slatebrand-50 text-slatebrand-700'}">${escapeHTML(c.name)}</button>
+            `).join('');
+            modal.classList.remove('hidden');
+        }
+        function selectModalCat(id) {
+            document.getElementById('note-category').value = id;
+            document.querySelectorAll('.cat-opt').forEach(btn => {
+                const active = btn.dataset.cat === id;
+                btn.className = `cat-opt px-3 py-1.5 rounded-xl text-xs font-semibold border ${active?'border-slatebrand-700 bg-slatebrand-700 text-white':'border-slatebrand-200 bg-slatebrand-50 text-slatebrand-700'}`;
+            });
+        }
+        function closeNoteModal() { document.getElementById('note-modal').classList.add('hidden'); }
+
+        function handleSaveNote(e) {
+            e.preventDefault();
+            const id = document.getElementById('note-id').value;
+            const payload = {
+                id: id || String(Date.now()),
+                title: document.getElementById('note-title').value.trim(),
+                content: document.getElementById('note-content').value.trim(),
+                date: document.getElementById('note-date').value,
+                time: document.getElementById('note-time').value,
+                category: document.getElementById('note-category').value
+            };
+            if (id) notes = notes.map(n => n.id === id ? payload : n);
+            else notes.push(payload);
+            saveData(); closeNoteModal(); renderActiveTab();
+        }
+
+        function askDeleteNote(id) { noteToDeleteId = id; document.getElementById('confirm-modal').classList.remove('hidden'); }
+        function closeConfirmModal() { noteToDeleteId = null; document.getElementById('confirm-modal').classList.add('hidden'); }
+        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+            if (!noteToDeleteId) return;
+            notes = notes.filter(n => n.id !== noteToDeleteId);
+            saveData(); closeConfirmModal(); renderActiveTab();
+        });
+
+        loadData();
+        initMonthSelectors();
+        renderActiveTab();
+    </script>
+</body>
+</html>
